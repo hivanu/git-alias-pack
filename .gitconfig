@@ -1,0 +1,35 @@
+# Shared git aliases and push defaults.
+# Include from ~/.gitconfig:
+#   [include]
+#       path = ~/.git-aliases/.gitconfig
+
+[alias]
+	st = status -sb
+	co = checkout
+	br = branch --sort=-committerdate --format=%(refname:short)
+	cm = commit -m
+	ca = commit --amend --no-edit
+	unstage = reset HEAD --
+	last = log -1 --stat
+	lg = log --oneline --graph --decorate -20
+	who = shortlog -sne --no-merges
+	aliases = config --get-regexp ^alias\\.
+
+[core]
+	pager = less -FRX
+
+[push]
+	default = simple
+	followTags = true
+
+[fetch]
+	prune = true
+	pruneTags = true
+
+[rebase]
+	autosquash = true
+	autostash = true
+
+[guard]
+	mode = warn
+	protectedBranches = main master release
