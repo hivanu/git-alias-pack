@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# pre-push guard: refuses non-fast-forward updates to protected branches.
+# Reads refs from stdin the same way git does for the pre-push hook.
+set -euo pipefail
+
+CONFIG_FILE="${GUARD_CONFIG:-}"
+DEFAULT_PROTECTED="main master release"
+DEFAULT_MODE="warn"
+
+die() {
+	printf 'git-guard: %s\n' "$*" >&2
+	exit 2
+}
+
+config_get() {
+	local key="$1"
+	local fallback="$2"
+	local value=""
+	if [ -n "$CONFIG_FILE" ]; then
+		[ -f "$CONFIG_FILE" ] || die "missing config file $CONFIG_FILE"
+		value=$(git config --file "$CONFIG_FILE" --get "$key" || true)
+	fi
+	if [ -z "$value" ]; then
+		value=$(git config --get "$key" || true)
+	fi
+	printf '%s' "${value:-$fallback}"
+}
+
+is_protected() {
+	local branch="$1"
+	local item
+	for item in $protected; do
+		if [ "$branch" = "$item" ]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+mode=$(config_get guard.mode "$DEFAULT_MODE")
+protected=$(config_get guard.protectedBranches "$DEFAULT_PROTECTED")
+
+case "$mode" in
+	block | warn | off) ;;
+	*) die "unknown guard.mode '$mode' (expected block, warn or off)" ;;
+esac
+
+if [ "$mode" = "off" ]; then
+	exit 0
+fi
+
+violations=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+	[ -z "${remote_ref:-}" ] && continue
+	case "$remote_ref" in
+		refs/heads/*) branch="${remote_ref#refs/heads/}" ;;
+		*) continue ;;
+	esac
+	is_protected "$branch" || continue
+	if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+		continue
+	fi
+	if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+		violations=$((violations + 1))
+		printf 'git-guard: force push to protected branch %s\n' "$branch" >&2
+	fi
+done
+
+if [ "$violations" -eq 0 ]; then
+	exit 0
+fi
+
+if [ "$mode" = "block" ]; then
+	printf 'git-guard: %s protected ref(s) rejected; push with --no-verify only after review\n' "$violations" >&2
+	exit 1
+fi
+
+printf 'git-guard: %s warning(s); push continues in warn mode\n' "$violations" >&2
+exit 0
