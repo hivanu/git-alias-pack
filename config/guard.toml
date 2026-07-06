@@ -1,0 +1,6 @@
+# Defaults for bin/git-guard.
+# Copy the [guard] block into .gitconfig to override them.
+
+[guard]
+mode = "warn"
+protectedBranches = "main master release"
