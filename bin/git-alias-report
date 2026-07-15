@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Print every git alias from the active config or from a config file argument.
+set -euo pipefail
+
+CONFIG_FILE="${1:-}"
+
+usage() {
+	printf 'usage: %s [config-file]\n' "$(basename "$0")" >&2
+}
+
+case "${1:-}" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+esac
+
+list_aliases() {
+	if [ -n "$CONFIG_FILE" ]; then
+		[ -f "$CONFIG_FILE" ] || {
+			printf 'missing config: %s\n' "$CONFIG_FILE" >&2
+			exit 2
+		}
+		git config --file "$CONFIG_FILE" --get-regexp '^alias\.'
+	else
+		git config --get-regexp '^alias\.'
+	fi
+}
+
+entries=$(list_aliases || true)
+if [ -z "$entries" ]; then
+	printf 'no aliases found\n'
+	exit 0
+fi
+
+count=$(printf '%s\n' "$entries" | wc -l | tr -d ' ')
+printf 'aliases: %s\n\n' "$count"
+
+printf '%s\n' "$entries" | while read -r key value; do
+	printf '  %-12s %s\n' "${key#alias.}" "$value"
+done
