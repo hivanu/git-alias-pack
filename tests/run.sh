@@ -87,6 +87,14 @@ else
 	bad "off mode is silent"
 fi
 
+BAD=$(write_config loose)
+if printf 'refs/heads/main %s refs/heads/main %s\n' "$NEW" "$OLD" |
+	(cd "$WORK" && GUARD_CONFIG="$BAD" "$ROOT/bin/git-guard") 2>/dev/null; then
+	bad "unknown mode is rejected"
+else
+	ok "unknown mode is rejected"
+fi
+
 if printf 'refs/heads/topic %s refs/heads/topic %s\n' "$NEW" "$OLD" |
 	(cd "$WORK" && GUARD_CONFIG="$BLOCK" "$ROOT/bin/git-guard"); then
 	ok "unprotected branch passes"
